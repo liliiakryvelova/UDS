@@ -31,6 +31,15 @@ export default function EventSignupForm({
   const [status, setStatus] = useState<string>("");
   const [isSaving, setIsSaving] = useState(false);
   const [selectedSlotId, setSelectedSlotId] = useState("");
+  // Guest fields are controlled so a failed submission (e.g. a validation
+  // error) does not wipe what the guest already typed: React resets
+  // uncontrolled inputs when a form action completes.
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [notes, setNotes] = useState("");
+  const [consentAccepted, setConsentAccepted] = useState(false);
+  const [consentError, setConsentError] = useState("");
   const hasSlots = slots.length > 0;
   const isSignedInMode = Boolean(signedInVolunteer);
 
@@ -63,6 +72,11 @@ export default function EventSignupForm({
       return;
     }
 
+    if (!isSignedInMode && !consentAccepted) {
+      setConsentError("Please accept the volunteer participation waiver to register.");
+      return;
+    }
+
     setIsSaving(true);
     setStatus("");
 
@@ -72,7 +86,7 @@ export default function EventSignupForm({
       email: String(formData.get("email") ?? signedInVolunteer?.email ?? ""),
       phone: String(formData.get("phone") ?? signedInVolunteer?.phone ?? ""),
       notes: String(formData.get("notes") ?? ""),
-      consentWaiverAccepted: isSignedInMode || formData.get("consentWaiverAccepted") === "on",
+      consentWaiverAccepted: isSignedInMode || consentAccepted,
     };
 
     const response = await fetch(`/api/events/${eventId}/registrations`, {
@@ -157,25 +171,76 @@ export default function EventSignupForm({
           <>
             <label className="block text-sm text-slate-700">
               Full name
-              <input name="fullName" required className="mt-1 w-full rounded-xl border border-sky-200 bg-white px-3 py-2" />
+              <input
+                name="fullName"
+                required
+                value={fullName}
+                onChange={(event) => setFullName(event.target.value)}
+                className="mt-1 w-full rounded-xl border border-sky-200 bg-white px-3 py-2"
+              />
             </label>
 
             <label className="block text-sm text-slate-700">
               Email
-              <input type="email" name="email" required className="mt-1 w-full rounded-xl border border-sky-200 bg-white px-3 py-2" />
+              <input
+                type="email"
+                name="email"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                className="mt-1 w-full rounded-xl border border-sky-200 bg-white px-3 py-2"
+              />
             </label>
 
             <label className="block text-sm text-slate-700">
               Phone
-              <input name="phone" required className="mt-1 w-full rounded-xl border border-sky-200 bg-white px-3 py-2" />
+              <input
+                name="phone"
+                required
+                value={phone}
+                onChange={(event) => setPhone(event.target.value)}
+                className="mt-1 w-full rounded-xl border border-sky-200 bg-white px-3 py-2"
+              />
             </label>
           </>
         )}
 
         <label className="block text-sm text-slate-700">
           Notes (optional)
-          <textarea name="notes" rows={3} className="mt-1 w-full rounded-xl border border-sky-200 bg-white px-3 py-2" />
+          <textarea
+            name="notes"
+            rows={3}
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            className="mt-1 w-full rounded-xl border border-sky-200 bg-white px-3 py-2"
+          />
         </label>
+
+        {!isSignedInMode ? (
+          <div>
+            <label className="flex items-start gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                name="consentWaiverAccepted"
+                checked={consentAccepted}
+                aria-describedby={consentError ? "consent-error" : undefined}
+                onChange={(event) => {
+                  setConsentAccepted(event.target.checked);
+                  if (event.target.checked) {
+                    setConsentError("");
+                  }
+                }}
+                className="mt-0.5"
+              />
+              <span>I agree to the volunteer participation waiver.</span>
+            </label>
+            {consentError ? (
+              <p id="consent-error" className="mt-1 text-sm text-rose-700">
+                {consentError}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
 
         {!hasSlots ? (
           <p className="text-sm text-slate-600">Volunteer sign-up will open once shifts are added.</p>
